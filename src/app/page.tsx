@@ -3,6 +3,16 @@
 import { useState, useEffect } from "react";
 import * as XLSX from "xlsx";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
@@ -31,6 +41,7 @@ export default function Home() {
   const [description, setDescription] = useState<string>("");
   const [notes, setNotes] = useState<string>("");
   const [monthlyReportData, setMonthlyReportData] = useState<MonthlyReportData[]>([]);
+  const [showClearDataDialog, setShowClearDataDialog] = useState(false);
 
   const { toast } = useToast();
 
@@ -64,9 +75,13 @@ export default function Home() {
     });
 
     const chartData = monthlyExpenses.map(expense => ({
-        name: `${new Date(expense.id).getDate()}: ${expense.description}`,
+        name: `${expense.description} (${new Date(expense.id).toLocaleDateString('en-GB', { day: '2-digit', month: 'short'})})`,
         total: expense.amount,
-    })).sort((a,b) => parseInt(a.name.split(':')[0]) - parseInt(b.name.split(':')[0]));
+    })).sort((a,b) => {
+      const dateA = new Date(expenses.find(e => a.name.startsWith(e.description))!.id);
+      const dateB = new Date(expenses.find(e => b.name.startsWith(e.description))!.id);
+      return dateA.getTime() - dateB.getTime();
+    });
     
     setMonthlyReportData(chartData);
   }
@@ -144,7 +159,23 @@ export default function Home() {
         { wch: 15 }, // Amount
     ];
 
-    XLSX.writeFile(workbook, `MyKharcha_Report_${currentYear}_${currentMonth + 1}.xlsx`);
+    XLSX.writeFile(workbook, `MyKharcha_Report_${currentYear}_${String(currentMonth + 1).padStart(2, '0')}.xlsx`);
+    setShowClearDataDialog(true);
+  }
+
+  const handleClearMonthData = () => {
+    const currentMonth = new Date().getMonth();
+    const currentYear = new Date().getFullYear();
+    const remainingExpenses = expenses.filter(expense => {
+      const expenseDate = new Date(expense.id);
+      return expenseDate.getMonth() !== currentMonth || expenseDate.getFullYear() !== currentYear;
+    });
+    setExpenses(remainingExpenses);
+    setShowClearDataDialog(false);
+    toast({
+      title: "Success",
+      description: `Data for ${new Date().toLocaleString('default', { month: 'long' })} has been cleared.`,
+    });
   }
 
   const totalExpenses = expenses.reduce((acc, expense) => acc + expense.amount, 0);
@@ -158,186 +189,218 @@ export default function Home() {
   const monthlyTotal = monthlyExpenses.reduce((sum, exp) => sum + exp.amount, 0);
 
   return (
-    <div className="flex flex-col min-h-screen bg-secondary/40">
-      <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="container flex h-16 items-center">
-          <div className="mr-4 flex items-center">
-            <IndianRupee className="h-6 w-6 mr-2" />
-            <span className="font-bold text-lg">MyKharcha</span>
+    <>
+      <div className="flex flex-col min-h-screen bg-secondary/40">
+        <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+          <div className="container flex h-16 items-center">
+            <div className="mr-4 flex items-center">
+              <IndianRupee className="h-6 w-6 mr-2" />
+              <span className="font-bold text-lg">MyKharcha</span>
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main className="flex-1 container py-8 px-4 md:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
-          <div className="lg:col-span-2">
-            <Card className="shadow-lg">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <PlusCircle className="h-6 w-6" />
-                  Add New Expense
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={handleAddExpense} className="space-y-4">
-                  <div className="space-y-2">
-                    <label htmlFor="amount" className="font-medium">Amount (₹)</label>
-                    <Input
-                      id="amount"
-                      type="number"
-                      placeholder="e.g. 1500"
-                      value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
-                      className="text-base"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label htmlFor="description" className="font-medium">Description</label>
-                    <Input
-                      id="description"
-                      placeholder="e.g. Dinner with family"
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                      className="text-base"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label htmlFor="notes" className="font-medium">Notes</label>
-                    <Textarea
-                      id="notes"
-                      placeholder="e.g. Paid for everyone"
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                      className="text-base"
-                    />
-                  </div>
-                  <Button type="submit" className="w-full text-base" size="lg">
-                    <PlusCircle className="mr-2 h-5 w-5" />
-                    Add Expense
-                  </Button>
-                </form>
-              </CardContent>
-            </Card>
-          </div>
-
-          <div className="lg:col-span-3">
-            <Card className="shadow-lg">
-              <CardHeader>
-                <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
-                    <CardTitle>Your Expenses</CardTitle>
-                    <div className="text-left md:text-right">
-                        <p className="text-sm text-muted-foreground">Total</p>
-                        <p className="text-2xl font-bold">₹{totalExpenses.toFixed(2)}</p>
+        <main className="flex-1 container py-8 px-4 md:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
+            <div className="lg:col-span-2">
+              <Card className="shadow-lg">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <PlusCircle className="h-6 w-6" />
+                    Add New Expense
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={handleAddExpense} className="space-y-4">
+                    <div className="space-y-2">
+                      <label htmlFor="amount" className="font-medium">Amount (₹)</label>
+                      <Input
+                        id="amount"
+                        type="number"
+                        placeholder="e.g. 1500"
+                        value={amount}
+                        onChange={(e) => setAmount(e.target.value)}
+                        className="text-base"
+                      />
                     </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="border rounded-md">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Description</TableHead>
-                        <TableHead>Date</TableHead>
-                        <TableHead className="text-right">Amount</TableHead>
-                        <TableHead className="text-center">Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {expenses.length > 0 ? (
-                        expenses.map((expense) => (
-                          <TableRow key={expense.id}>
-                            <TableCell className="font-medium">{expense.description}</TableCell>
-                            <TableCell className="text-sm text-muted-foreground">{expense.date}</TableCell>
-                            <TableCell className="text-right font-semibold">₹{expense.amount.toFixed(2)}</TableCell>
-                            <TableCell className="text-center">
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="text-red-500 hover:text-red-600"
-                                onClick={() => handleDeleteExpense(expense.id)}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
+                    <div className="space-y-2">
+                      <label htmlFor="description" className="font-medium">Description</label>
+                      <Input
+                        id="description"
+                        placeholder="e.g. Dinner with family"
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                        className="text-base"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label htmlFor="notes" className="font-medium">Notes</label>
+                      <Textarea
+                        id="notes"
+                        placeholder="e.g. Paid for everyone"
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        className="text-base"
+                      />
+                    </div>
+                    <Button type="submit" className="w-full text-base" size="lg">
+                      <PlusCircle className="mr-2 h-5 w-5" />
+                      Add Expense
+                    </Button>
+                  </form>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="lg:col-span-3">
+              <Card className="shadow-lg">
+                <CardHeader>
+                  <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
+                      <CardTitle>Your Expenses</CardTitle>
+                      <div className="text-left md:text-right">
+                          <p className="text-sm text-muted-foreground">Total</p>
+                          <p className="text-2xl font-bold">₹{totalExpenses.toFixed(2)}</p>
+                      </div>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="border rounded-md max-h-96 overflow-auto">
+                    <Table>
+                      <TableHeader className="sticky top-0 bg-background">
+                        <TableRow>
+                          <TableHead>Description</TableHead>
+                          <TableHead>Date</TableHead>
+                          <TableHead className="text-right">Amount</TableHead>
+                          <TableHead className="text-center">Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {expenses.length > 0 ? (
+                          expenses.map((expense) => (
+                            <TableRow key={expense.id}>
+                              <TableCell className="font-medium">{expense.description}</TableCell>
+                              <TableCell className="text-sm text-muted-foreground">{expense.date}</TableCell>
+                              <TableCell className="text-right font-semibold">₹{expense.amount.toFixed(2)}</TableCell>
+                              <TableCell className="text-center">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="text-red-500 hover:text-red-600"
+                                  onClick={() => handleDeleteExpense(expense.id)}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        ) : (
+                          <TableRow>
+                            <TableCell colSpan={4} className="text-center text-muted-foreground py-12">
+                              No expenses yet. Add one to get started!
                             </TableCell>
                           </TableRow>
-                        ))
-                      ) : (
-                        <TableRow>
-                          <TableCell colSpan={4} className="text-center text-muted-foreground py-12">
-                            No expenses yet. Add one to get started!
-                          </TableCell>
-                        </TableRow>
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-        <div className="mt-8">
-            <Card className="shadow-lg">
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <BarChart2 className="h-6 w-6" />
-                        Monthly Report for {new Date().toLocaleString('default', { month: 'long' })}
-                    </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-center">
-                        <div className="bg-secondary/50 p-4 rounded-lg">
-                            <p className="text-sm text-muted-foreground">Total Expenses</p>
-                            <p className="text-2xl font-bold">₹{monthlyTotal.toFixed(2)}</p>
-                        </div>
-                        <div className="bg-secondary/50 p-4 rounded-lg">
-                            <p className="text-sm text-muted-foreground">No. of Expenses</p>
-                            <p className="text-2xl font-bold">{monthlyExpenses.length}</p>
-                        </div>
-                        <div className="col-span-2 md:col-span-1 bg-secondary/50 p-4 rounded-lg">
-                            <Button onClick={handleDownloadExcel} className="w-full h-full">
-                                <Download className="mr-2 h-5 w-5" />
-                                Download Excel
-                            </Button>
-                        </div>
-                    </div>
-
-                    {monthlyReportData.length > 0 ? (
-                      <ChartContainer config={{
-                          total: {
-                            label: "Total",
-                            color: "hsl(var(--primary))",
-                          },
-                        }} className="min-h-[200px] w-full">
-                          <BarChart accessibilityLayer data={monthlyReportData}>
-                              <CartesianGrid vertical={false} />
-                              <XAxis
-                                  dataKey="name"
-                                  tickLine={false}
-                                  tickMargin={10}
-                                  axisLine={false}
-                                  tickFormatter={(value) => value.split(':')[0]}
-                                  interval={0}
-                              />
-                              <YAxis />
-                              <ChartTooltip content={<ChartTooltipContent />} />
-                              <Bar dataKey="total" fill="var(--color-total)" radius={4} />
-                          </BarChart>
-                      </ChartContainer>
-                    ) : (
-                      <div className="text-center text-muted-foreground py-12">
-                        No expenses this month to display in chart.
-                      </div>
-                    )}
+                        )}
+                      </TableBody>
+                    </Table>
+                  </div>
                 </CardContent>
-            </Card>
-        </div>
-      </main>
+              </Card>
+            </div>
+          </div>
+          <div className="mt-8">
+              <Card className="shadow-lg">
+                  <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                          <BarChart2 className="h-6 w-6" />
+                          Monthly Report for {new Date().toLocaleString('default', { month: 'long' })}
+                      </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-center">
+                          <div className="bg-secondary/50 p-4 rounded-lg">
+                              <p className="text-sm text-muted-foreground">Total Expenses</p>
+                              <p className="text-2xl font-bold">₹{monthlyTotal.toFixed(2)}</p>
+                          </div>
+                          <div className="bg-secondary/50 p-4 rounded-lg">
+                              <p className="text-sm text-muted-foreground">No. of Expenses</p>
+                              <p className="text-2xl font-bold">{monthlyExpenses.length}</p>
+                          </div>
+                          <div className="col-span-2 md:col-span-1 bg-secondary/50 p-4 rounded-lg">
+                              <Button onClick={handleDownloadExcel} className="w-full h-full">
+                                  <Download className="mr-2 h-5 w-5" />
+                                  Download Excel
+                              </Button>
+                          </div>
+                      </div>
 
-      <footer className="py-6 border-t bg-background">
-        <div className="container text-center text-muted-foreground">
-          <p>&copy; {new Date().getFullYear()} MyKharcha. All Rights Reserved.</p>
-        </div>
-      </footer>
-    </div>
+                      {monthlyReportData.length > 0 ? (
+                        <ChartContainer config={{
+                            total: {
+                              label: "Total",
+                              color: "hsl(var(--primary))",
+                            },
+                          }} className="min-h-[300px] w-full">
+                            <BarChart accessibilityLayer data={monthlyReportData} margin={{ top: 20, right: 20, bottom: 60, left: 20 }}>
+                                <CartesianGrid vertical={false} />
+                                <XAxis
+                                    dataKey="name"
+                                    tickLine={false}
+                                    tickMargin={10}
+                                    axisLine={false}
+                                    angle={-45}
+                                    textAnchor="end"
+                                    interval={0}
+                                    height={1}
+                                    tick={{ fontSize: 12 }}
+                                />
+                                <YAxis />
+                                <ChartTooltip 
+                                  cursor={false}
+                                  content={<ChartTooltipContent 
+                                    labelFormatter={(value, payload) => {
+                                      if (payload && payload.length) {
+                                        return <div>{payload[0].payload.name}</div>
+                                      }
+                                      return value;
+                                    }}
+                                    formatter={(value) => [`₹${(value as number).toFixed(2)}`, "Amount"]}
+                                  />} 
+                                />
+                                <Bar dataKey="total" fill="var(--color-total)" radius={4} />
+                            </BarChart>
+                        </ChartContainer>
+                      ) : (
+                        <div className="text-center text-muted-foreground py-12">
+                          No expenses this month to display in chart.
+                        </div>
+                      )}
+                  </CardContent>
+              </Card>
+          </div>
+        </main>
+
+        <footer className="py-6 border-t bg-background">
+          <div className="container text-center text-muted-foreground">
+            <p>&copy; {new Date().getFullYear()} MyKharcha. All Rights Reserved.</p>
+          </div>
+        </footer>
+      </div>
+
+      <AlertDialog open={showClearDataDialog} onOpenChange={setShowClearDataDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Clear This Month's Data?</AlertDialogTitle>
+            <AlertDialogDescription>
+              You've downloaded the report for {new Date().toLocaleString('default', { month: 'long' })}. 
+              Would you like to clear all expenses for this month? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleClearMonthData}>Yes, Clear Data</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
