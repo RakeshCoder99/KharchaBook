@@ -1,235 +1,228 @@
+"use client";
+
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Archive,
-  BarChart,
-  Calculator,
-  FileDown,
-  FilePlus,
-  Github,
-  Lightbulb,
-  ShieldCheck,
-  Table,
-  Target,
-  Trash2,
-} from "lucide-react";
-import Image from 'next/image';
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Trash2, PlusCircle, DollarSign, BookOpen } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
-const features = [
-  {
-    icon: <FilePlus className="h-8 w-8 text-primary" />,
-    title: "Add Expenses Easily",
-    description: "Enter an amount, description, and an optional note. The current date is recorded automatically, and all entries are stored safely in Excel.",
-  },
-  {
-    icon: <Table className="h-8 w-8 text-primary" />,
-    title: "View Your Monthly Expenses",
-    description: "Displays expenses in a neat, table-like format. Each entry has a row number, making it easy to track and manage.",
-  },
-  {
-    icon: <Trash2 className="h-8 w-8 text-primary" />,
-    title: "Delete Mistakes Quickly",
-    description: "If you entered something wrong, you can delete any entry by its number. This helps keep your records clean and accurate.",
-  },
-  {
-    icon: <Calculator className="h-8 w-8 text-primary" />,
-    title: "Calculate Monthly Totals",
-    description: "Shows the total spending for the selected month, helping you check if you are staying within your budget.",
-  },
-  {
-    icon: <BarChart className="h-8 w-8 text-primary" />,
-    title: "Summarize Across Months",
-    description: "Generates a quick overview of total expenses month by month, letting you compare your spending habits over time.",
-  },
-  {
-    icon: <FileDown className="h-8 w-8 text-primary" />,
-    title: "Export to CSV",
-    description: "Convert your Excel-based records into a .csv file for further analysis in Excel, Google Sheets, or other tools.",
-  },
-  {
-    icon: <Archive className="h-8 w-8 text-primary" />,
-    title: "Simple & Organized Storage",
-    description: "Each month has its own Excel file (e.g., expenses_2024-October.xlsx), keeping things structured and easy to find.",
-  },
-];
-
-const howItWorksSteps = [
-  {
-    title: "Start the program",
-    description: "Open your terminal or command prompt and run the KharchaBook executable.",
-  },
-  {
-    title: "Select the month",
-    description: "You'll be prompted to choose a month. Simply press Enter to use the current month.",
-  },
-  {
-    title: "Use the menu",
-    description: "A simple menu from 1 to 7 lets you add, view, delete, calculate totals, or export your data.",
-  },
-  {
-    title: "Data is always safe",
-    description: "Your expense data is stored locally in Excel files, so you have full control and never lose it.",
-  },
-]
-
-const productivityTips = [
-  {
-    icon: <Target className="h-6 w-6 text-accent-foreground" />,
-    title: "Budgeting Tip",
-    description: "After exporting your CSV, create simple charts (like Pie or Bar) in Excel/Sheets to visualize spending categories.",
-  },
-  {
-    icon: <Lightbulb className="h-6 w-6 text-accent-foreground" />,
-    title: "Consistency Tip",
-    description: "Make it a habit to record expenses daily. It takes less than a minute and keeps your records accurate.",
-  },
-  {
-    icon: <ShieldCheck className="h-6 w-6 text-accent-foreground" />,
-    title: "Backup Tip",
-    description: "Keep your expenses_*.xlsx files in a cloud storage service like Google Drive or Dropbox for safe, accessible backups.",
-  }
-];
+interface Expense {
+  id: string;
+  amount: number;
+  description: string;
+  date: string;
+}
 
 export default function Home() {
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [amount, setAmount] = useState<string>("");
+  const [description, setDescription] = useState<string>("");
+  const { toast } = useToast();
+
+  useEffect(() => {
+    try {
+      const storedExpenses = localStorage.getItem("expenses");
+      if (storedExpenses) {
+        setExpenses(JSON.parse(storedExpenses));
+      }
+    } catch (error) {
+      console.error("Failed to parse expenses from localStorage", error);
+      setExpenses([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("expenses", JSON.stringify(expenses));
+    } catch (error) {
+      console.error("Failed to save expenses to localStorage", error);
+    }
+  }, [expenses]);
+
+  const handleAddExpense = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!amount || !description) {
+      toast({
+        title: "Error",
+        description: "Please fill in both amount and description.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const newExpense: Expense = {
+      id: new Date().toISOString(),
+      amount: parseFloat(amount),
+      description,
+      date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+    };
+
+    setExpenses([newExpense, ...expenses]);
+    setAmount("");
+    setDescription("");
+    toast({
+      title: "Success",
+      description: "Expense added successfully.",
+    });
+  };
+
+  const handleDeleteExpense = (id: string) => {
+    setExpenses(expenses.filter((expense) => expense.id !== id));
+    toast({
+      title: "Success",
+      description: "Expense deleted successfully.",
+    });
+  };
+  
+  const getMonthlyReport = () => {
+    const currentMonth = new Date().getMonth();
+    const currentYear = new Date().getFullYear();
+    const monthlyExpenses = expenses.filter(expense => {
+        const expenseDate = new Date(expense.id);
+        return expenseDate.getMonth() === currentMonth && expenseDate.getFullYear() === currentYear;
+    });
+    const total = monthlyExpenses.reduce((sum, exp) => sum + exp.amount, 0);
+
+    toast({
+        title: "Current Month's Report",
+        description: `You have ${monthlyExpenses.length} expenses this month, totaling $${total.toFixed(2)}.`,
+    });
+  }
+
+  const totalExpenses = expenses.reduce((acc, expense) => acc + expense.amount, 0);
+
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="flex flex-col min-h-screen bg-secondary/40">
       <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="container flex h-14 items-center">
+        <div className="container flex h-16 items-center">
           <div className="mr-4 flex items-center">
-            <Calculator className="h-6 w-6 mr-2" />
-            <span className="font-bold">KharchaBook</span>
-          </div>
-          <div className="flex flex-1 items-center justify-end space-x-2">
-            <Button variant="ghost" size="icon" asChild>
-              <a href="https://github.com" target="_blank" rel="noopener noreferrer">
-                <Github className="h-5 w-5" />
-                <span className="sr-only">GitHub</span>
-              </a>
-            </Button>
+            <DollarSign className="h-6 w-6 mr-2" />
+            <span className="font-bold text-lg">MyKharcha</span>
           </div>
         </div>
       </header>
 
-      <main className="flex-1">
-        <section className="py-16 md:py-24 lg:py-32 text-center">
-          <div className="container">
-            <h1 className="text-4xl font-extrabold tracking-tight lg:text-5xl text-primary">
-              KharchaBook
-            </h1>
-            <p className="mt-4 text-xl text-muted-foreground max-w-2xl mx-auto">
-              Track your monthly expenses with ease.
-            </p>
-            <p className="mt-4 max-w-2xl mx-auto text-primary/80">
-              KharchaBook is a simple command-line tool for lightweight expense tracking. This web page serves as its documentation and feature guide.
-            </p>
-            <div className="mt-8 flex justify-center gap-4">
-              <Button size="lg" style={{ backgroundColor: 'hsl(var(--accent))', color: 'hsl(var(--accent-foreground))' }} className="hover:opacity-90">
-                Download Now
-              </Button>
-              <Button size="lg" variant="outline">
-                View on GitHub
-              </Button>
-            </div>
-          </div>
-        </section>
-
-        <section id="features" className="py-16 md:py-24 bg-secondary">
-          <div className="container">
-            <h2 className="text-3xl font-bold text-center text-primary mb-12">
-              Features
-            </h2>
-            <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
-              {features.map((feature, index) => (
-                <Card key={index} className="flex flex-col text-center items-center p-6 transition-transform transform hover:-translate-y-2">
-                  <div className="p-4 bg-accent/20 rounded-full mb-4">
-                    {feature.icon}
+      <main className="flex-1 container py-8">
+        <div className="grid gap-12 lg:grid-cols-5">
+          <div className="lg:col-span-2">
+            <Card className="shadow-lg">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <PlusCircle className="h-6 w-6" />
+                  Add New Expense
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleAddExpense} className="space-y-4">
+                  <div className="space-y-2">
+                    <label htmlFor="amount" className="font-medium">Amount ($)</label>
+                    <Input
+                      id="amount"
+                      type="number"
+                      placeholder="e.g. 50.75"
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                      className="text-base"
+                    />
                   </div>
-                  <CardHeader className="p-0">
-                    <CardTitle className="text-primary">{feature.title}</CardTitle>
-                  </CardHeader>
-                  <CardContent className="p-0 mt-2">
-                    <p className="text-muted-foreground">{feature.description}</p>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section id="how-it-works" className="py-16 md:py-24">
-          <div className="container">
-            <div className="grid lg:grid-cols-2 gap-12 items-center">
-              <div>
-                <h2 className="text-3xl font-bold text-primary mb-8">
-                  How It Works
-                </h2>
-                <div className="flex flex-col gap-6">
-                  {howItWorksSteps.map((step, index) => (
-                    <div key={index} className="flex items-start">
-                      <div className="flex-shrink-0 h-10 w-10 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold text-lg mr-4">
-                        {index + 1}
-                      </div>
-                      <div>
-                        <h3 className="text-lg font-semibold text-primary">{step.title}</h3>
-                        <p className="text-muted-foreground">{step.description}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="rounded-lg overflow-hidden shadow-2xl">
-                <Image 
-                  src="https://picsum.photos/600/400" 
-                  alt="A screenshot of the KharchaBook command-line interface"
-                  width={600}
-                  height={400}
-                  className="w-full h-auto"
-                  data-ai-hint="terminal screenshot"
-                />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="tips" className="py-16 md:py-24 bg-secondary">
-          <div className="container">
-            <div className="max-w-3xl mx-auto">
-              <Card className="bg-primary text-primary-foreground p-8" style={{backgroundColor: 'hsl(var(--primary))'}}>
+                  <div className="space-y-2">
+                    <label htmlFor="description" className="font-medium">Description & Notes</label>
+                    <Textarea
+                      id="description"
+                      placeholder="e.g. Lunch with colleagues"
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      className="text-base"
+                    />
+                  </div>
+                  <Button type="submit" className="w-full text-base" size="lg">
+                    <PlusCircle className="mr-2 h-5 w-5" />
+                    Add Expense
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+            <Card className="shadow-lg mt-8">
                 <CardHeader>
-                  <CardTitle className="text-3xl text-center text-accent">Productivity & Future Ideas</CardTitle>
+                    <CardTitle className="flex items-center gap-2">
+                        <BookOpen className="h-6 w-6" />
+                        Monthly Report
+                    </CardTitle>
                 </CardHeader>
-                <CardContent className="mt-4">
-                  <div className="space-y-6">
-                    {productivityTips.map((tip, index) => (
-                      <div key={index} className="flex items-start gap-4">
-                        <div className="p-2 bg-accent/20 rounded-full">{tip.icon}</div>
-                        <div>
-                          <h4 className="font-semibold text-primary-foreground">{tip.title}</h4>
-                          <p className="text-primary-foreground/80">{tip.description}</p>
-                        </div>
-                      </div>
-                    ))}
-                     <div className="flex items-start gap-4">
-                        <div className="p-2 bg-accent/20 rounded-full"><Lightbulb className="h-6 w-6 text-accent-foreground" /></div>
-                        <div>
-                          <h4 className="font-semibold text-primary-foreground">Future Ideas</h4>
-                          <p className="text-primary-foreground/80">
-                            Add categories (Food, Travel, Bills, Shopping) for better analysis in future versions.
-                          </p>
-                        </div>
-                      </div>
-                  </div>
+                <CardContent>
+                    <p className="text-muted-foreground mb-4">
+                        Click the button to get a summary of your expenses for the current month.
+                    </p>
+                    <Button onClick={getMonthlyReport} variant="outline" className="w-full">
+                        Generate Report
+                    </Button>
                 </CardContent>
-              </Card>
-            </div>
+            </Card>
           </div>
-        </section>
+
+          <div className="lg:col-span-3">
+            <Card className="shadow-lg">
+              <CardHeader>
+                <div className="flex justify-between items-center">
+                    <CardTitle>Your Expenses</CardTitle>
+                    <div className="text-right">
+                        <p className="text-sm text-muted-foreground">Total</p>
+                        <p className="text-2xl font-bold">${totalExpenses.toFixed(2)}</p>
+                    </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="border rounded-md">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Description</TableHead>
+                        <TableHead>Date</TableHead>
+                        <TableHead className="text-right">Amount</TableHead>
+                        <TableHead className="text-center">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {expenses.length > 0 ? (
+                        expenses.map((expense) => (
+                          <TableRow key={expense.id}>
+                            <TableCell className="font-medium">{expense.description}</TableCell>
+                            <TableCell className="text-sm text-muted-foreground">{expense.date}</TableCell>
+                            <TableCell className="text-right font-semibold">${expense.amount.toFixed(2)}</TableCell>
+                            <TableCell className="text-center">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="text-red-500 hover:text-red-600"
+                                onClick={() => handleDeleteExpense(expense.id)}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      ) : (
+                        <TableRow>
+                          <TableCell colSpan={4} className="text-center text-muted-foreground py-12">
+                            No expenses yet. Add one to get started!
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
       </main>
 
       <footer className="py-6 border-t bg-background">
         <div className="container text-center text-muted-foreground">
-          <p>&copy; {new Date().getFullYear()} KharchaBook Web Guide v1.0. All Rights Reserved.</p>
-          <p className="text-sm">Created to simplify expense tracking.</p>
+          <p>&copy; {new Date().getFullYear()} MyKharcha. All Rights Reserved.</p>
         </div>
       </footer>
     </div>
