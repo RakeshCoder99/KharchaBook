@@ -13,6 +13,7 @@ interface Expense {
   id: string;
   amount: number;
   description: string;
+  notes: string;
   date: string;
 }
 
@@ -20,6 +21,7 @@ export default function Home() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [amount, setAmount] = useState<string>("");
   const [description, setDescription] = useState<string>("");
+  const [notes, setNotes] = useState<string>("");
   const { toast } = useToast();
 
   useEffect(() => {
@@ -57,12 +59,14 @@ export default function Home() {
       id: new Date().toISOString(),
       amount: parseFloat(amount),
       description,
+      notes,
       date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
     };
 
     setExpenses([newExpense, ...expenses]);
     setAmount("");
     setDescription("");
+    setNotes("");
     toast({
       title: "Success",
       description: "Expense added successfully.",
@@ -129,12 +133,22 @@ export default function Home() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <label htmlFor="description" className="font-medium">Description & Notes</label>
-                    <Textarea
+                    <label htmlFor="description" className="font-medium">Description</label>
+                    <Input
                       id="description"
                       placeholder="e.g. Dinner with family"
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
+                      className="text-base"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label htmlFor="notes" className="font-medium">Notes</label>
+                    <Textarea
+                      id="notes"
+                      placeholder="e.g. Paid for everyone"
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
                       className="text-base"
                     />
                   </div>
