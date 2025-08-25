@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import * as XLSX from "xlsx";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Trash2, PlusCircle, IndianRupee, BookOpen } from "lucide-react";
+import { Trash2, PlusCircle, IndianRupee, BookOpen, Download } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface Expense {
@@ -96,6 +97,45 @@ export default function Home() {
     });
   }
 
+  const handleDownloadExcel = () => {
+    const currentMonth = new Date().getMonth();
+    const currentYear = new Date().getFullYear();
+    const monthlyExpenses = expenses.filter(expense => {
+        const expenseDate = new Date(expense.id);
+        return expenseDate.getMonth() === currentMonth && expenseDate.getFullYear() === currentYear;
+    });
+
+    if (monthlyExpenses.length === 0) {
+      toast({
+        title: "No expenses",
+        description: "There are no expenses for the current month to export.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const reportData = monthlyExpenses.map(({ amount, description, notes, date }) => ({
+      Date: date,
+      Description: description,
+      Notes: notes,
+      Amount: amount,
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(reportData);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Expenses");
+
+    // Set column widths
+    worksheet["!cols"] = [
+        { wch: 25 }, // Date
+        { wch: 40 }, // Description
+        { wch: 50 }, // Notes
+        { wch: 15 }, // Amount
+    ];
+
+    XLSX.writeFile(workbook, `MyKharcha_Report_${currentYear}_${currentMonth + 1}.xlsx`);
+  }
+
   const totalExpenses = expenses.reduce((acc, expense) => acc + expense.amount, 0);
 
   return (
@@ -166,12 +206,16 @@ export default function Home() {
                         Monthly Report
                     </CardTitle>
                 </CardHeader>
-                <CardContent>
-                    <p className="text-muted-foreground mb-4">
-                        Click the button to get a summary of your expenses for the current month.
+                <CardContent className="space-y-4">
+                    <p className="text-muted-foreground">
+                        Generate a summary or download an Excel report of your expenses for the current month.
                     </p>
                     <Button onClick={getMonthlyReport} variant="outline" className="w-full">
                         Generate Report
+                    </Button>
+                    <Button onClick={handleDownloadExcel} variant="outline" className="w-full">
+                        <Download className="mr-2 h-5 w-5" />
+                        Download Excel
                     </Button>
                 </CardContent>
             </Card>
