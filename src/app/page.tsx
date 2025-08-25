@@ -162,9 +162,9 @@ export default function Home() {
   };
 
   const handleDownloadExcel = (year?: number, month?: number) => {
-    const isCurrentMonth = year === undefined || month === undefined;
-    const reportYear = isCurrentMonth ? new Date().getFullYear() : year;
-    const reportMonth = isCurrentMonth ? new Date().getMonth() : month;
+    const isPastMonth = year !== undefined && month !== undefined;
+    const reportYear = isPastMonth ? year : new Date().getFullYear();
+    const reportMonth = isPastMonth ? month : new Date().getMonth();
     
     const monthlyExpenses = expenses.filter(expense => {
         const expenseDate = new Date(expense.id);
@@ -200,7 +200,7 @@ export default function Home() {
 
     XLSX.writeFile(workbook, `MyKharcha_Report_${reportYear}_${String(reportMonth! + 1).padStart(2, '0')}.xlsx`);
     
-    if (!isCurrentMonth) {
+    if (isPastMonth) {
       setMonthToClear({year: reportYear, month: reportMonth});
       setShowClearDataDialog(true);
     }
@@ -377,8 +377,8 @@ export default function Home() {
                           </div>
                           <div className="col-span-2 md:col-span-1 bg-secondary/50 p-4 rounded-lg">
                               <Button onClick={() => handleDownloadExcel()} className="w-full h-full">
-                                  <Download className="mr-2 h-5 w-5" />
-                                  Download This Month's Report
+                                  <Download className="mr-0 md:mr-2 h-5 w-5" />
+                                  <span className="hidden md:inline">Download Report</span>
                               </Button>
                           </div>
                       </div>
