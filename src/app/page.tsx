@@ -185,7 +185,7 @@ export default function Home() {
       Description: description,
       Notes: notes,
       Amount: amount,
-    })).sort((a,b) => new Date(a.Date).getTime() - new Date(b.Date).getTime());
+    })).sort((a,b) => new Date(expenses.find(ex => ex.date === a.Date)!.id).getTime() - new Date(expenses.find(ex => ex.date === b.Date)!.id).getTime());
 
     const worksheet = XLSX.utils.json_to_sheet(reportData);
     const workbook = XLSX.utils.book_new();
@@ -200,8 +200,10 @@ export default function Home() {
 
     XLSX.writeFile(workbook, `MyKharcha_Report_${reportYear}_${String(reportMonth! + 1).padStart(2, '0')}.xlsx`);
     
-    setMonthToClear({year: reportYear, month: reportMonth});
-    setShowClearDataDialog(true);
+    if (!isCurrentMonth) {
+      setMonthToClear({year: reportYear, month: reportMonth});
+      setShowClearDataDialog(true);
+    }
   }
 
   const handleClearMonthData = () => {
