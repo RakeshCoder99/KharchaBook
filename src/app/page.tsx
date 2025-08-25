@@ -199,26 +199,6 @@ export default function Home() {
                 </form>
               </CardContent>
             </Card>
-            <Card className="shadow-lg mt-8">
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <BookOpen className="h-6 w-6" />
-                        Monthly Report
-                    </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    <p className="text-muted-foreground">
-                        Generate a summary or download an Excel report of your expenses for the current month.
-                    </p>
-                    <Button onClick={getMonthlyReport} variant="outline" className="w-full">
-                        Generate Report
-                    </Button>
-                    <Button onClick={handleDownloadExcel} variant="outline" className="w-full">
-                        <Download className="mr-2 h-5 w-5" />
-                        Download Excel
-                    </Button>
-                </CardContent>
-            </Card>
           </div>
 
           <div className="lg:col-span-3">
@@ -275,6 +255,28 @@ export default function Home() {
               </CardContent>
             </Card>
           </div>
+        </div>
+        <div className="mt-8">
+            <Card className="shadow-lg">
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                        <BookOpen className="h-6 w-6" />
+                        Monthly Report
+                    </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <p className="text-muted-foreground">
+                        Generate a summary or download an Excel report of your expenses for the current month.
+                    </p>
+                    <Button onClick={getMonthlyReport} variant="outline" className="w-full">
+                        Generate Report
+                    </Button>
+                    <Button onClick={handleDownloadExcel} variant="outline" className="w-full">
+                        <Download className="mr-2 h-5 w-5" />
+                        Download Excel
+                    </Button>
+                </CardContent>
+            </Card>
         </div>
       </main>
 
