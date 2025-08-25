@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -49,6 +50,7 @@ export default function Home() {
   const [monthlyReportData, setMonthlyReportData] = useState<MonthlyReportData[]>([]);
   const [showClearDataDialog, setShowClearDataDialog] = useState(false);
   const [pastMonthsWithData, setPastMonthsWithData] = useState<PastMonthData[]>([]);
+  const [monthToClear, setMonthToClear] = useState<{year?: number, month?: number} | null>(null);
 
 
   const { toast } = useToast();
@@ -138,7 +140,7 @@ export default function Home() {
       amount: parseFloat(amount),
       description,
       notes,
-      date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+      date: new Date().toLocaleDateString('en-GB', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
     };
 
     setExpenses([newExpense, ...expenses]);
@@ -197,31 +199,28 @@ export default function Home() {
     ];
 
     XLSX.writeFile(workbook, `MyKharcha_Report_${reportYear}_${String(reportMonth! + 1).padStart(2, '0')}.xlsx`);
-
-    if(isCurrentMonth) {
-        setShowClearDataDialog(true);
-    } else {
-        handleClearMonthData(reportYear, reportMonth);
-    }
+    
+    setMonthToClear({year: reportYear, month: reportMonth});
+    setShowClearDataDialog(true);
   }
 
-  const handleClearMonthData = (year?: number, month?: number) => {
-    const isCurrentMonth = year === undefined || month === undefined;
-    const yearToClear = isCurrentMonth ? new Date().getFullYear() : year;
-    const monthToClear = isCurrentMonth ? new Date().getMonth() : month;
-    
+  const handleClearMonthData = () => {
+    if (!monthToClear) return;
+    const { year, month } = monthToClear;
+
     const remainingExpenses = expenses.filter(expense => {
       const expenseDate = new Date(expense.id);
-      return expenseDate.getMonth() !== monthToClear || expenseDate.getFullYear() !== yearToClear;
+      return expenseDate.getMonth() !== month || expenseDate.getFullYear() !== year;
     });
     setExpenses(remainingExpenses);
     setShowClearDataDialog(false);
 
-    const monthName = new Date(yearToClear!, monthToClear!).toLocaleString('default', { month: 'long' });
+    const monthName = new Date(year!, month!).toLocaleString('default', { month: 'long' });
     toast({
       title: "Success",
-      description: `Data for ${monthName} ${yearToClear} has been cleared.`,
+      description: `Data for ${monthName} ${year} has been cleared.`,
     });
+    setMonthToClear(null);
   }
 
   const totalExpenses = expenses.reduce((acc, expense) => acc + expense.amount, 0);
@@ -316,6 +315,7 @@ export default function Home() {
                       <TableHeader className="sticky top-0 bg-background">
                         <TableRow>
                           <TableHead>Description</TableHead>
+                          <TableHead>Notes</TableHead>
                           <TableHead>Date</TableHead>
                           <TableHead className="text-right">Amount</TableHead>
                           <TableHead className="text-center">Actions</TableHead>
@@ -326,6 +326,7 @@ export default function Home() {
                           expenses.map((expense) => (
                             <TableRow key={expense.id}>
                               <TableCell className="font-medium">{expense.description}</TableCell>
+                              <TableCell className="text-sm text-muted-foreground">{expense.notes}</TableCell>
                               <TableCell className="text-sm text-muted-foreground">{expense.date}</TableCell>
                               <TableCell className="text-right font-semibold">₹{expense.amount.toFixed(2)}</TableCell>
                               <TableCell className="text-center">
@@ -342,7 +343,7 @@ export default function Home() {
                           ))
                         ) : (
                           <TableRow>
-                            <TableCell colSpan={4} className="text-center text-muted-foreground py-12">
+                            <TableCell colSpan={5} className="text-center text-muted-foreground py-12">
                               No expenses yet. Add one to get started!
                             </TableCell>
                           </TableRow>
@@ -375,7 +376,7 @@ export default function Home() {
                           <div className="col-span-2 md:col-span-1 bg-secondary/50 p-4 rounded-lg">
                               <Button onClick={() => handleDownloadExcel()} className="w-full h-full">
                                   <Download className="mr-2 h-5 w-5" />
-                                  Download Excel
+                                  Download This Month's Report
                               </Button>
                           </div>
                       </div>
@@ -464,18 +465,20 @@ export default function Home() {
       <AlertDialog open={showClearDataDialog} onOpenChange={setShowClearDataDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Clear This Month's Data?</AlertDialogTitle>
+            <AlertDialogTitle>Clear Month's Data?</AlertDialogTitle>
             <AlertDialogDescription>
-              You've downloaded the report for {new Date().toLocaleString('default', { month: 'long' })}. 
+              You've downloaded the report for {monthToClear ? new Date(monthToClear.year!, monthToClear.month!).toLocaleString('default', { month: 'long', year: 'numeric'}) : ''}. 
               Would you like to clear all expenses for this month? This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => handleClearMonthData()}>Yes, Clear Data</AlertDialogAction>
+            <AlertDialogCancel onClick={() => setMonthToClear(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleClearMonthData}>Yes, Clear Data</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </>
   );
 }
+
+    
