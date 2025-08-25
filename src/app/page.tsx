@@ -149,8 +149,8 @@ export default function Home() {
         </div>
       </header>
 
-      <main className="flex-1 container py-8">
-        <div className="grid gap-12 lg:grid-cols-5">
+      <main className="flex-1 container py-8 px-4 md:px-8">
+        <div className="grid gap-8 md:gap-12 lg:grid-cols-5">
           <div className="lg:col-span-2">
             <Card className="shadow-lg">
               <CardHeader>
@@ -204,9 +204,9 @@ export default function Home() {
           <div className="lg:col-span-3">
             <Card className="shadow-lg">
               <CardHeader>
-                <div className="flex justify-between items-center">
+                <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
                     <CardTitle>Your Expenses</CardTitle>
-                    <div className="text-right">
+                    <div className="text-left md:text-right">
                         <p className="text-sm text-muted-foreground">Total</p>
                         <p className="text-2xl font-bold">₹{totalExpenses.toFixed(2)}</p>
                     </div>
@@ -268,13 +268,15 @@ export default function Home() {
                     <p className="text-muted-foreground">
                         Generate a summary or download an Excel report of your expenses for the current month.
                     </p>
-                    <Button onClick={getMonthlyReport} variant="outline" className="w-full">
-                        Generate Report
-                    </Button>
-                    <Button onClick={handleDownloadExcel} variant="outline" className="w-full">
-                        <Download className="mr-2 h-5 w-5" />
-                        Download Excel
-                    </Button>
+                    <div className="flex flex-col sm:flex-row gap-4">
+                        <Button onClick={getMonthlyReport} variant="outline" className="w-full">
+                            Generate Report
+                        </Button>
+                        <Button onClick={handleDownloadExcel} variant="outline" className="w-full">
+                            <Download className="mr-2 h-5 w-5" />
+                            Download Excel
+                        </Button>
+                    </div>
                 </CardContent>
             </Card>
         </div>
