@@ -63,20 +63,10 @@ export default function Home() {
         return expenseDate.getMonth() === currentMonth && expenseDate.getFullYear() === currentYear;
     });
 
-    const dataByDay: { [key: string]: number } = {};
-    monthlyExpenses.forEach(expense => {
-        const day = new Date(expense.id).getDate().toString();
-        if (dataByDay[day]) {
-            dataByDay[day] += expense.amount;
-        } else {
-            dataByDay[day] = expense.amount;
-        }
-    });
-
-    const chartData = Object.keys(dataByDay).map(day => ({
-        name: `Day ${day}`,
-        total: dataByDay[day],
-    })).sort((a,b) => parseInt(a.name.split(' ')[1]) - parseInt(b.name.split(' ')[1]));
+    const chartData = monthlyExpenses.map(expense => ({
+        name: `${new Date(expense.id).getDate()}: ${expense.description}`,
+        total: expense.amount,
+    })).sort((a,b) => parseInt(a.name.split(':')[0]) - parseInt(b.name.split(':')[0]));
     
     setMonthlyReportData(chartData);
   }
@@ -325,7 +315,8 @@ export default function Home() {
                                   tickLine={false}
                                   tickMargin={10}
                                   axisLine={false}
-                                  tickFormatter={(value) => value.substring(4)}
+                                  tickFormatter={(value) => value.split(':')[0]}
+                                  interval={0}
                               />
                               <YAxis />
                               <ChartTooltip content={<ChartTooltipContent />} />
@@ -350,5 +341,3 @@ export default function Home() {
     </div>
   );
 }
-
-    
