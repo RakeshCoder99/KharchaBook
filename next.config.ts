@@ -25,7 +25,6 @@ const nextConfig: NextConfig = {
     ],
   },
   devIndicators: {
-    buildActivity: false,
     allowedDevOrigins: [
       'https://9000-firebase-studio-1756152765970.cluster-fdkw7vjj7bgguspe3fbbc25tra.cloudworkstations.dev',
     ],
