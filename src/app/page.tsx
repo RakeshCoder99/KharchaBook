@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Trash2, PlusCircle, DollarSign, BookOpen } from "lucide-react";
+import { Trash2, PlusCircle, IndianRupee, BookOpen } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface Expense {
@@ -88,7 +88,7 @@ export default function Home() {
 
     toast({
         title: "Current Month's Report",
-        description: `You have ${monthlyExpenses.length} expenses this month, totaling $${total.toFixed(2)}.`,
+        description: `You have ${monthlyExpenses.length} expenses this month, totaling ₹${total.toFixed(2)}.`,
     });
   }
 
@@ -99,7 +99,7 @@ export default function Home() {
       <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container flex h-16 items-center">
           <div className="mr-4 flex items-center">
-            <DollarSign className="h-6 w-6 mr-2" />
+            <IndianRupee className="h-6 w-6 mr-2" />
             <span className="font-bold text-lg">MyKharcha</span>
           </div>
         </div>
@@ -118,11 +118,11 @@ export default function Home() {
               <CardContent>
                 <form onSubmit={handleAddExpense} className="space-y-4">
                   <div className="space-y-2">
-                    <label htmlFor="amount" className="font-medium">Amount ($)</label>
+                    <label htmlFor="amount" className="font-medium">Amount (₹)</label>
                     <Input
                       id="amount"
                       type="number"
-                      placeholder="e.g. 50.75"
+                      placeholder="e.g. 1500"
                       value={amount}
                       onChange={(e) => setAmount(e.target.value)}
                       className="text-base"
@@ -132,7 +132,7 @@ export default function Home() {
                     <label htmlFor="description" className="font-medium">Description & Notes</label>
                     <Textarea
                       id="description"
-                      placeholder="e.g. Lunch with colleagues"
+                      placeholder="e.g. Dinner with family"
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       className="text-base"
@@ -170,7 +170,7 @@ export default function Home() {
                     <CardTitle>Your Expenses</CardTitle>
                     <div className="text-right">
                         <p className="text-sm text-muted-foreground">Total</p>
-                        <p className="text-2xl font-bold">${totalExpenses.toFixed(2)}</p>
+                        <p className="text-2xl font-bold">₹{totalExpenses.toFixed(2)}</p>
                     </div>
                 </div>
               </CardHeader>
@@ -191,7 +191,7 @@ export default function Home() {
                           <TableRow key={expense.id}>
                             <TableCell className="font-medium">{expense.description}</TableCell>
                             <TableCell className="text-sm text-muted-foreground">{expense.date}</TableCell>
-                            <TableCell className="text-right font-semibold">${expense.amount.toFixed(2)}</TableCell>
+                            <TableCell className="text-right font-semibold">₹{expense.amount.toFixed(2)}</TableCell>
                             <TableCell className="text-center">
                               <Button
                                 variant="ghost"
