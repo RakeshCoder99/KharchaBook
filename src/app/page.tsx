@@ -19,7 +19,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Trash2, PlusCircle, IndianRupee, BookOpen, Download, BarChart2 } from "lucide-react";
+import { Trash2, PlusCircle, IndianRupee, Download, BarChart2, History } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface Expense {
@@ -35,6 +35,12 @@ interface MonthlyReportData {
     total: number;
 }
 
+interface PastMonthData {
+  year: number;
+  month: number;
+  monthName: string;
+}
+
 export default function Home() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [amount, setAmount] = useState<string>("");
@@ -42,6 +48,8 @@ export default function Home() {
   const [notes, setNotes] = useState<string>("");
   const [monthlyReportData, setMonthlyReportData] = useState<MonthlyReportData[]>([]);
   const [showClearDataDialog, setShowClearDataDialog] = useState(false);
+  const [pastMonthsWithData, setPastMonthsWithData] = useState<PastMonthData[]>([]);
+
 
   const { toast } = useToast();
 
@@ -61,6 +69,7 @@ export default function Home() {
     try {
       localStorage.setItem("expenses", JSON.stringify(expenses));
       generateMonthlyReportData();
+      generatePastMonthsData();
     } catch (error) {
       console.error("Failed to save expenses to localStorage", error);
     }
@@ -85,6 +94,33 @@ export default function Home() {
     
     setMonthlyReportData(chartData);
   }
+
+  const generatePastMonthsData = () => {
+    const pastMonths: { [key: string]: PastMonthData } = {};
+    const now = new Date();
+    const currentMonth = now.getMonth();
+    const currentYear = now.getFullYear();
+
+    expenses.forEach(expense => {
+      const expenseDate = new Date(expense.id);
+      const month = expenseDate.getMonth();
+      const year = expenseDate.getFullYear();
+
+      if (year < currentYear || (year === currentYear && month < currentMonth)) {
+        const key = `${year}-${month}`;
+        if (!pastMonths[key]) {
+          pastMonths[key] = {
+            year,
+            month,
+            monthName: expenseDate.toLocaleString('default', { month: 'long' }),
+          };
+        }
+      }
+    });
+
+    setPastMonthsWithData(Object.values(pastMonths).sort((a, b) => b.year - a.year || b.month - a.month));
+  };
+
 
   const handleAddExpense = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -123,18 +159,20 @@ export default function Home() {
     });
   };
 
-  const handleDownloadExcel = () => {
-    const currentMonth = new Date().getMonth();
-    const currentYear = new Date().getFullYear();
+  const handleDownloadExcel = (year?: number, month?: number) => {
+    const isCurrentMonth = year === undefined || month === undefined;
+    const reportYear = isCurrentMonth ? new Date().getFullYear() : year;
+    const reportMonth = isCurrentMonth ? new Date().getMonth() : month;
+    
     const monthlyExpenses = expenses.filter(expense => {
         const expenseDate = new Date(expense.id);
-        return expenseDate.getMonth() === currentMonth && expenseDate.getFullYear() === currentYear;
+        return expenseDate.getMonth() === reportMonth && expenseDate.getFullYear() === reportYear;
     });
 
     if (monthlyExpenses.length === 0) {
       toast({
         title: "No expenses",
-        description: "There are no expenses for the current month to export.",
+        description: "There are no expenses for the selected month to export.",
         variant: "destructive",
       });
       return;
@@ -145,43 +183,52 @@ export default function Home() {
       Description: description,
       Notes: notes,
       Amount: amount,
-    }));
+    })).sort((a,b) => new Date(a.Date).getTime() - new Date(b.Date).getTime());
 
     const worksheet = XLSX.utils.json_to_sheet(reportData);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Expenses");
 
-    // Set column widths
     worksheet["!cols"] = [
-        { wch: 25 }, // Date
-        { wch: 40 }, // Description
-        { wch: 50 }, // Notes
-        { wch: 15 }, // Amount
+        { wch: 25 }, 
+        { wch: 40 }, 
+        { wch: 50 },
+        { wch: 15 },
     ];
 
-    XLSX.writeFile(workbook, `MyKharcha_Report_${currentYear}_${String(currentMonth + 1).padStart(2, '0')}.xlsx`);
-    setShowClearDataDialog(true);
+    XLSX.writeFile(workbook, `MyKharcha_Report_${reportYear}_${String(reportMonth! + 1).padStart(2, '0')}.xlsx`);
+
+    if(isCurrentMonth) {
+        setShowClearDataDialog(true);
+    } else {
+        handleClearMonthData(reportYear, reportMonth);
+    }
   }
 
-  const handleClearMonthData = () => {
-    const currentMonth = new Date().getMonth();
-    const currentYear = new Date().getFullYear();
+  const handleClearMonthData = (year?: number, month?: number) => {
+    const isCurrentMonth = year === undefined || month === undefined;
+    const yearToClear = isCurrentMonth ? new Date().getFullYear() : year;
+    const monthToClear = isCurrentMonth ? new Date().getMonth() : month;
+    
     const remainingExpenses = expenses.filter(expense => {
       const expenseDate = new Date(expense.id);
-      return expenseDate.getMonth() !== currentMonth || expenseDate.getFullYear() !== currentYear;
+      return expenseDate.getMonth() !== monthToClear || expenseDate.getFullYear() !== yearToClear;
     });
     setExpenses(remainingExpenses);
     setShowClearDataDialog(false);
+
+    const monthName = new Date(yearToClear!, monthToClear!).toLocaleString('default', { month: 'long' });
     toast({
       title: "Success",
-      description: `Data for ${new Date().toLocaleString('default', { month: 'long' })} has been cleared.`,
+      description: `Data for ${monthName} ${yearToClear} has been cleared.`,
     });
   }
 
   const totalExpenses = expenses.reduce((acc, expense) => acc + expense.amount, 0);
 
-  const currentMonth = new Date().getMonth();
-  const currentYear = new Date().getFullYear();
+  const currentMonthDate = new Date();
+  const currentMonth = currentMonthDate.getMonth();
+  const currentYear = currentMonthDate.getFullYear();
   const monthlyExpenses = expenses.filter(expense => {
       const expenseDate = new Date(expense.id);
       return expenseDate.getMonth() === currentMonth && expenseDate.getFullYear() === currentYear;
@@ -326,7 +373,7 @@ export default function Home() {
                               <p className="text-2xl font-bold">{monthlyExpenses.length}</p>
                           </div>
                           <div className="col-span-2 md:col-span-1 bg-secondary/50 p-4 rounded-lg">
-                              <Button onClick={handleDownloadExcel} className="w-full h-full">
+                              <Button onClick={() => handleDownloadExcel()} className="w-full h-full">
                                   <Download className="mr-2 h-5 w-5" />
                                   Download Excel
                               </Button>
@@ -377,6 +424,34 @@ export default function Home() {
                   </CardContent>
               </Card>
           </div>
+
+          {pastMonthsWithData.length > 0 && (
+             <div className="mt-8">
+                <Card className="shadow-lg">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                            <History className="h-6 w-6" />
+                            Past Reports
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <p className="text-muted-foreground text-sm">Download a report for a past month. The data for that month will be cleared from the app after downloading.</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                            {pastMonthsWithData.map(({ year, month, monthName }) => (
+                                <Button
+                                    key={`${year}-${month}`}
+                                    onClick={() => handleDownloadExcel(year, month)}
+                                    variant="outline"
+                                >
+                                    <Download className="mr-2 h-5 w-5" />
+                                    {monthName} {year}
+                                </Button>
+                            ))}
+                        </div>
+                    </CardContent>
+                </Card>
+            </div>
+          )}
         </main>
 
         <footer className="py-6 border-t bg-background">
@@ -397,7 +472,7 @@ export default function Home() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleClearMonthData}>Yes, Clear Data</AlertDialogAction>
+            <AlertDialogAction onClick={() => handleClearMonthData()}>Yes, Clear Data</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
