@@ -2,12 +2,14 @@
 
 import { useState, useEffect } from "react";
 import * as XLSX from "xlsx";
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Trash2, PlusCircle, IndianRupee, BookOpen, Download } from "lucide-react";
+import { Trash2, PlusCircle, IndianRupee, BookOpen, Download, BarChart2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface Expense {
@@ -18,11 +20,18 @@ interface Expense {
   date: string;
 }
 
+interface MonthlyReportData {
+    name: string;
+    total: number;
+}
+
 export default function Home() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [amount, setAmount] = useState<string>("");
   const [description, setDescription] = useState<string>("");
   const [notes, setNotes] = useState<string>("");
+  const [monthlyReportData, setMonthlyReportData] = useState<MonthlyReportData[]>([]);
+
   const { toast } = useToast();
 
   useEffect(() => {
@@ -40,10 +49,37 @@ export default function Home() {
   useEffect(() => {
     try {
       localStorage.setItem("expenses", JSON.stringify(expenses));
+      generateMonthlyReportData();
     } catch (error) {
       console.error("Failed to save expenses to localStorage", error);
     }
   }, [expenses]);
+  
+  const generateMonthlyReportData = () => {
+    const currentMonth = new Date().getMonth();
+    const currentYear = new Date().getFullYear();
+    const monthlyExpenses = expenses.filter(expense => {
+        const expenseDate = new Date(expense.id);
+        return expenseDate.getMonth() === currentMonth && expenseDate.getFullYear() === currentYear;
+    });
+
+    const dataByDay: { [key: string]: number } = {};
+    monthlyExpenses.forEach(expense => {
+        const day = new Date(expense.id).getDate().toString();
+        if (dataByDay[day]) {
+            dataByDay[day] += expense.amount;
+        } else {
+            dataByDay[day] = expense.amount;
+        }
+    });
+
+    const chartData = Object.keys(dataByDay).map(day => ({
+        name: `Day ${day}`,
+        total: dataByDay[day],
+    })).sort((a,b) => parseInt(a.name.split(' ')[1]) - parseInt(b.name.split(' ')[1]));
+    
+    setMonthlyReportData(chartData);
+  }
 
   const handleAddExpense = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -81,21 +117,6 @@ export default function Home() {
       description: "Expense deleted successfully.",
     });
   };
-  
-  const getMonthlyReport = () => {
-    const currentMonth = new Date().getMonth();
-    const currentYear = new Date().getFullYear();
-    const monthlyExpenses = expenses.filter(expense => {
-        const expenseDate = new Date(expense.id);
-        return expenseDate.getMonth() === currentMonth && expenseDate.getFullYear() === currentYear;
-    });
-    const total = monthlyExpenses.reduce((sum, exp) => sum + exp.amount, 0);
-
-    toast({
-        title: "Current Month's Report",
-        description: `You have ${monthlyExpenses.length} expenses this month, totaling ₹${total.toFixed(2)}.`,
-    });
-  }
 
   const handleDownloadExcel = () => {
     const currentMonth = new Date().getMonth();
@@ -137,6 +158,14 @@ export default function Home() {
   }
 
   const totalExpenses = expenses.reduce((acc, expense) => acc + expense.amount, 0);
+
+  const currentMonth = new Date().getMonth();
+  const currentYear = new Date().getFullYear();
+  const monthlyExpenses = expenses.filter(expense => {
+      const expenseDate = new Date(expense.id);
+      return expenseDate.getMonth() === currentMonth && expenseDate.getFullYear() === currentYear;
+  });
+  const monthlyTotal = monthlyExpenses.reduce((sum, exp) => sum + exp.amount, 0);
 
   return (
     <div className="flex flex-col min-h-screen bg-secondary/40">
@@ -260,23 +289,54 @@ export default function Home() {
             <Card className="shadow-lg">
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2">
-                        <BookOpen className="h-6 w-6" />
-                        Monthly Report
+                        <BarChart2 className="h-6 w-6" />
+                        Monthly Report for {new Date().toLocaleString('default', { month: 'long' })}
                     </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                    <p className="text-muted-foreground">
-                        Generate a summary or download an Excel report of your expenses for the current month.
-                    </p>
-                    <div className="flex flex-col sm:flex-row gap-4">
-                        <Button onClick={getMonthlyReport} variant="outline" className="w-full">
-                            Generate Report
-                        </Button>
-                        <Button onClick={handleDownloadExcel} variant="outline" className="w-full">
-                            <Download className="mr-2 h-5 w-5" />
-                            Download Excel
-                        </Button>
+                <CardContent className="space-y-6">
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-center">
+                        <div className="bg-secondary/50 p-4 rounded-lg">
+                            <p className="text-sm text-muted-foreground">Total Expenses</p>
+                            <p className="text-2xl font-bold">₹{monthlyTotal.toFixed(2)}</p>
+                        </div>
+                        <div className="bg-secondary/50 p-4 rounded-lg">
+                            <p className="text-sm text-muted-foreground">No. of Expenses</p>
+                            <p className="text-2xl font-bold">{monthlyExpenses.length}</p>
+                        </div>
+                        <div className="col-span-2 md:col-span-1 bg-secondary/50 p-4 rounded-lg">
+                            <Button onClick={handleDownloadExcel} className="w-full h-full">
+                                <Download className="mr-2 h-5 w-5" />
+                                Download Excel
+                            </Button>
+                        </div>
                     </div>
+
+                    {monthlyReportData.length > 0 ? (
+                      <ChartContainer config={{
+                          total: {
+                            label: "Total",
+                            color: "hsl(var(--primary))",
+                          },
+                        }} className="min-h-[200px] w-full">
+                          <BarChart accessibilityLayer data={monthlyReportData}>
+                              <CartesianGrid vertical={false} />
+                              <XAxis
+                                  dataKey="name"
+                                  tickLine={false}
+                                  tickMargin={10}
+                                  axisLine={false}
+                                  tickFormatter={(value) => value.substring(4)}
+                              />
+                              <YAxis />
+                              <ChartTooltip content={<ChartTooltipContent />} />
+                              <Bar dataKey="total" fill="var(--color-total)" radius={4} />
+                          </BarChart>
+                      </ChartContainer>
+                    ) : (
+                      <div className="text-center text-muted-foreground py-12">
+                        No expenses this month to display in chart.
+                      </div>
+                    )}
                 </CardContent>
             </Card>
         </div>
@@ -290,3 +350,5 @@ export default function Home() {
     </div>
   );
 }
+
+    
